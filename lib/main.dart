@@ -11,6 +11,32 @@ void main() {
   runApp(const PortfolioApp());
 }
 
+// Opens Gmail compose in the browser — works on every device, no mail app needed.
+String _gmailComposeUrl({
+  required String to,
+  String subject = '',
+  String body = '',
+}) {
+  return Uri.https('mail.google.com', '/mail/', {
+    'view': 'cm',
+    'fs': '1',
+    'tf': '1',
+    'to': to,
+    if (subject.isNotEmpty) 'su': subject,
+    if (body.isNotEmpty) 'body': body,
+  }).toString();
+}
+
+class _AppScrollBehavior extends MaterialScrollBehavior {
+  const _AppScrollBehavior();
+  @override
+  Widget buildScrollbar(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) => child;
+}
+
 class PortfolioApp extends StatelessWidget {
   const PortfolioApp({super.key});
 
@@ -32,6 +58,7 @@ class PortfolioApp extends StatelessWidget {
     return MaterialApp(
       title: 'Akash Chandra Bharti | MERN Stack Developer',
       debugShowCheckedModeBanner: false,
+      scrollBehavior: const _AppScrollBehavior(),
       theme: baseTheme.copyWith(
         textTheme: interTextTheme.copyWith(
           displayLarge: GoogleFonts.plusJakartaSans(
@@ -164,14 +191,20 @@ class _PortfolioHomePageState extends State<PortfolioHomePage> {
   final List<GlobalKey> _sectionKeys = List.generate(6, (_) => GlobalKey());
 
   void _scrollToSection(int index) {
-    final context = _sectionKeys[index].currentContext;
-    if (context != null) {
-      Scrollable.ensureVisible(
-        context,
-        duration: const Duration(milliseconds: 800),
-        curve: Curves.easeInOutCubic,
-      );
-    }
+    if (!_scrollController.hasClients) return;
+    final sectionContext = _sectionKeys[index].currentContext;
+    if (sectionContext == null) return;
+    final renderObject = sectionContext.findRenderObject();
+    if (renderObject is! RenderBox) return;
+    final sectionTop = renderObject.localToGlobal(Offset.zero).dy;
+    final target = (sectionTop + _scrollController.offset - 68)
+        .clamp(0.0, _scrollController.position.maxScrollExtent)
+        .toDouble();
+    _scrollController.animateTo(
+      target,
+      duration: const Duration(milliseconds: 800),
+      curve: Curves.easeInOutCubic,
+    );
   }
 
   @override
@@ -210,6 +243,7 @@ class _PortfolioHomePageState extends State<PortfolioHomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final isWide = MediaQuery.sizeOf(context).width >= 820;
     const navItems = [
       'About',
@@ -250,8 +284,8 @@ class _PortfolioHomePageState extends State<PortfolioHomePage> {
                         shape: BoxShape.circle,
                         gradient: LinearGradient(
                           colors: [
-                            Theme.of(context).colorScheme.primary,
-                            Theme.of(context).colorScheme.secondary,
+                            theme.colorScheme.primary,
+                            theme.colorScheme.secondary,
                           ],
                         ),
                       ),
@@ -318,42 +352,50 @@ class _PortfolioHomePageState extends State<PortfolioHomePage> {
                 ),
               ),
             ),
-      body: SingleChildScrollView(
+      body: RawScrollbar(
         controller: _scrollController,
-        child: Column(
-          children: [
-            const SizedBox(height: 68),
-            _ScrollReveal(
-              scrollController: _scrollController,
-              offsetY: 16,
-              child: HeroSection(
-                key: _sectionKeys[0],
-                onExploreProjects: () => _scrollToSection(2),
-                onContact: () => _scrollToSection(5),
+        thumbVisibility: true,
+        thickness: 8,
+        radius: const Radius.circular(8),
+        thumbColor: theme.colorScheme.primary.withValues(alpha: 0.55),
+        trackColor: Colors.white.withValues(alpha: 0.04),
+        child: SingleChildScrollView(
+          controller: _scrollController,
+          child: Column(
+            children: [
+              const SizedBox(height: 68),
+              _ScrollReveal(
+                scrollController: _scrollController,
+                offsetY: 16,
+                child: HeroSection(
+                  key: _sectionKeys[0],
+                  onExploreProjects: () => _scrollToSection(2),
+                  onContact: () => _scrollToSection(5),
+                ),
               ),
-            ),
-            _ScrollReveal(
-              scrollController: _scrollController,
-              child: ExperienceSection(key: _sectionKeys[1]),
-            ),
-            _ScrollReveal(
-              scrollController: _scrollController,
-              child: ProjectsSection(key: _sectionKeys[2]),
-            ),
-            _ScrollReveal(
-              scrollController: _scrollController,
-              child: SkillsSection(key: _sectionKeys[3]),
-            ),
-            _ScrollReveal(
-              scrollController: _scrollController,
-              child: EducationSection(key: _sectionKeys[4]),
-            ),
-            _ScrollReveal(
-              scrollController: _scrollController,
-              child: ContactSection(key: _sectionKeys[5]),
-            ),
-            const _FooterSection(),
-          ],
+              _ScrollReveal(
+                scrollController: _scrollController,
+                child: ExperienceSection(key: _sectionKeys[1]),
+              ),
+              _ScrollReveal(
+                scrollController: _scrollController,
+                child: ProjectsSection(key: _sectionKeys[2]),
+              ),
+              _ScrollReveal(
+                scrollController: _scrollController,
+                child: SkillsSection(key: _sectionKeys[3]),
+              ),
+              _ScrollReveal(
+                scrollController: _scrollController,
+                child: EducationSection(key: _sectionKeys[4]),
+              ),
+              _ScrollReveal(
+                scrollController: _scrollController,
+                child: ContactSection(key: _sectionKeys[5]),
+              ),
+              const _FooterSection(),
+            ],
+          ),
         ),
       ),
     );
@@ -579,7 +621,38 @@ class HeroSection extends StatelessWidget {
                   const SizedBox(height: 12),
                   _OutlineButton(
                     onPressed: () =>
-                        _launchUrl('mailto:akashkumar721166@gmail.com'),
+                        _launchUrl('https://github.com/akashchandrabharti'),
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.code_rounded, size: 18),
+                        SizedBox(width: 8),
+                        Text('GitHub'),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _OutlineButton(
+                    onPressed: () => _launchUrl(
+                      'https://www.linkedin.com/in/akash-chandra-bharti-0a5269345',
+                    ),
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.link_rounded, size: 18),
+                        SizedBox(width: 8),
+                        Text('LinkedIn'),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _OutlineButton(
+                    onPressed: () => _launchUrl(
+                      _gmailComposeUrl(
+                        to: 'akashkumar721166@gmail.com',
+                        subject: 'Portfolio Inquiry',
+                      ),
+                    ),
                     child: const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -620,7 +693,36 @@ class HeroSection extends StatelessWidget {
                   ),
                   _OutlineButton(
                     onPressed: () =>
-                        _launchUrl('mailto:akashkumar721166@gmail.com'),
+                        _launchUrl('https://github.com/akashchandrabharti'),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.code_rounded, size: 18),
+                        SizedBox(width: 8),
+                        Text('GitHub'),
+                      ],
+                    ),
+                  ),
+                  _OutlineButton(
+                    onPressed: () => _launchUrl(
+                      'https://www.linkedin.com/in/akash-chandra-bharti-0a5269345',
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.link_rounded, size: 18),
+                        SizedBox(width: 8),
+                        Text('LinkedIn'),
+                      ],
+                    ),
+                  ),
+                  _OutlineButton(
+                    onPressed: () => _launchUrl(
+                      _gmailComposeUrl(
+                        to: 'akashkumar721166@gmail.com',
+                        subject: 'Portfolio Inquiry',
+                      ),
+                    ),
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -2155,15 +2257,19 @@ class SkillsSection extends StatelessWidget {
       'JavaScript',
       'HTML & CSS',
       'Bootstrap',
+      'Tailwind CSS',
     ],
     'Backend': [
       'Node.js',
       'Express.js',
       'PHP',
       'REST APIs',
-    ],
-    'Database': [
       'MongoDB',
+    ],
+    'Tools': [
+      'Git',
+      'GitHub',
+      'VS Code',
     ],
     'Languages': [
       'Hindi',
@@ -2562,8 +2668,12 @@ class ContactSection extends StatelessWidget {
                     icon: Icons.email_rounded,
                     label: 'Email',
                     value: 'akashkumar721166@gmail.com',
-                    onTap: () =>
-                        _launchUrl('mailto:akashkumar721166@gmail.com'),
+                    onTap: () => _launchUrl(
+                      _gmailComposeUrl(
+                        to: 'akashkumar721166@gmail.com',
+                        subject: 'Portfolio Inquiry',
+                      ),
+                    ),
                     onCopy: () => _copyToClipboard(
                       context,
                       'Email',
@@ -2577,6 +2687,21 @@ class ContactSection extends StatelessWidget {
                     onTap: () => _launchUrl('tel:+919670129605'),
                     onCopy: () =>
                         _copyToClipboard(context, 'Phone', '+91 9670129605'),
+                  ),
+                  _ContactCard(
+                    icon: Icons.code_rounded,
+                    label: 'GitHub',
+                    value: 'akashchandrabharti',
+                    onTap: () =>
+                        _launchUrl('https://github.com/akashchandrabharti'),
+                  ),
+                  _ContactCard(
+                    icon: Icons.link_rounded,
+                    label: 'LinkedIn',
+                    value: 'akash-chandra-bharti',
+                    onTap: () => _launchUrl(
+                      'https://www.linkedin.com/in/akash-chandra-bharti-0a5269345',
+                    ),
                   ),
                   _ContactCard(
                     icon: Icons.location_on_rounded,
@@ -2720,7 +2845,7 @@ class _ContactFormCardState extends State<_ContactFormCard> {
   // ── CONFIG ─────────────────────────────────────────────────────────────
   // Get your FREE key at https://web3forms.com (enter your email, key
   // arrives by mail). Replace the placeholder below with that key.
-  // Until then, "Send Message" safely opens the visitor's email app instead.
+  // Until then, "Send Message" safely opens Gmail compose instead.
   static const String _web3FormsAccessKey = 'PASTE_YOUR_REAL_KEY_HERE';
   static const String _recipientEmail = 'akashkumar721166@gmail.com';
   static const String _endpoint = 'https://api.web3forms.com/submit';
@@ -2732,7 +2857,7 @@ class _ContactFormCardState extends State<_ContactFormCard> {
 
   bool _isSubmitting = false;
   bool _isSubmitted = false;
-  bool _usedMailtoFallback = false;
+  bool _usedEmailFallback = false;
   String? _submittedName;
   String? _errorMessage;
   DateTime? _lastAttempt;
@@ -2768,20 +2893,20 @@ class _ContactFormCardState extends State<_ContactFormCard> {
     super.dispose();
   }
 
-  Future<void> _openMailtoFallback({
+  Future<void> _openGmailFallback({
     required String name,
     required String email,
     required String message,
   }) async {
-    final uri = Uri(
-      scheme: 'mailto',
-      path: _recipientEmail,
-      queryParameters: {
-        'subject': 'Portfolio Inquiry from $name',
-        'body': 'Name: $name\nEmail: $email\n\n$message',
-      },
+    final url = _gmailComposeUrl(
+      to: _recipientEmail,
+      subject: 'Portfolio Inquiry from $name',
+      body: 'Name: $name\nEmail: $email\n\n$message',
     );
-    if (await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+    if (await launchUrl(
+      Uri.parse(url),
+      mode: LaunchMode.externalApplication,
+    )) {
       if (!mounted) return;
       _nameController.clear();
       _emailController.clear();
@@ -2789,7 +2914,7 @@ class _ContactFormCardState extends State<_ContactFormCard> {
       setState(() {
         _isSubmitting = false;
         _isSubmitted = true;
-        _usedMailtoFallback = true;
+        _usedEmailFallback = true;
         _submittedName = name;
         _errorMessage = null;
       });
@@ -2797,7 +2922,7 @@ class _ContactFormCardState extends State<_ContactFormCard> {
       setState(() {
         _isSubmitting = false;
         _errorMessage =
-            'Could not open your email client. Please email $_recipientEmail directly.';
+            'Could not open Gmail. Please email $_recipientEmail directly.';
       });
     }
   }
@@ -2817,7 +2942,7 @@ class _ContactFormCardState extends State<_ContactFormCard> {
 
     setState(() {
       _errorMessage = null;
-      _usedMailtoFallback = false;
+      _usedEmailFallback = false;
     });
 
     if (!_formKey.currentState!.validate()) return;
@@ -2826,9 +2951,9 @@ class _ContactFormCardState extends State<_ContactFormCard> {
     final senderEmail = _emailController.text.trim();
     final messageText = _messageController.text.trim();
 
-    // No key yet → open the visitor's email app pre-filled to you.
+    // No key yet → open Gmail compose pre-filled to you.
     if (!_keyConfigured) {
-      await _openMailtoFallback(
+      await _openGmailFallback(
         name: senderName,
         email: senderEmail,
         message: messageText,
@@ -2885,7 +3010,7 @@ class _ContactFormCardState extends State<_ContactFormCard> {
       setState(() {
         _isSubmitting = false;
         _isSubmitted = true;
-        _usedMailtoFallback = false;
+        _usedEmailFallback = false;
         _submittedName = senderName;
       });
       ScaffoldMessenger.of(context).showSnackBar(
@@ -2899,28 +3024,28 @@ class _ContactFormCardState extends State<_ContactFormCard> {
       setState(() {
         _isSubmitting = false;
         _errorMessage =
-            'The server took too long to respond. Check your connection and retry, or use the email fallback below.';
+            'The server took too long to respond. Check your connection and retry, or use the Gmail fallback below.';
       });
     } on http.ClientException {
       if (!mounted) return;
       setState(() {
         _isSubmitting = false;
         _errorMessage =
-            'Network error — could not reach the server. Retry or use the email fallback below.';
+            'Network error — could not reach the server. Retry or use the Gmail fallback below.';
       });
     } on FormatException {
       if (!mounted) return;
       setState(() {
         _isSubmitting = false;
         _errorMessage =
-            'Unexpected response from the server. Please retry or use the email fallback below.';
+            'Unexpected response from the server. Please retry or use the Gmail fallback below.';
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _isSubmitting = false;
         _errorMessage =
-            '${e.toString().replaceFirst('Exception: ', '')} You can retry or use the email fallback below.';
+            '${e.toString().replaceFirst('Exception: ', '')} You can retry or use the Gmail fallback below.';
       });
     }
   }
@@ -2928,7 +3053,7 @@ class _ContactFormCardState extends State<_ContactFormCard> {
   void _resetForm() {
     setState(() {
       _isSubmitted = false;
-      _usedMailtoFallback = false;
+      _usedEmailFallback = false;
       _submittedName = null;
       _errorMessage = null;
     });
@@ -2963,9 +3088,7 @@ class _ContactFormCardState extends State<_ContactFormCard> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        _usedMailtoFallback
-                            ? 'Email Client Opened'
-                            : 'Message Sent',
+                        _usedEmailFallback ? 'Gmail Opened' : 'Message Sent',
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -2975,8 +3098,8 @@ class _ContactFormCardState extends State<_ContactFormCard> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  _usedMailtoFallback
-                      ? 'Thank you${_submittedName != null && _submittedName!.isNotEmpty ? ', $_submittedName' : ''}! Your message was pre-filled in your email app to $_recipientEmail.'
+                  _usedEmailFallback
+                      ? 'Thank you${_submittedName != null && _submittedName!.isNotEmpty ? ', $_submittedName' : ''}! Gmail opened with your message ready — just press Send there to deliver it to $_recipientEmail.'
                       : 'Thank you${_submittedName != null && _submittedName!.isNotEmpty ? ', $_submittedName' : ''}! Your note has been delivered and I will get back to you soon.',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     height: 1.6,
@@ -3059,7 +3182,7 @@ class _ContactFormCardState extends State<_ContactFormCard> {
                           ),
                           const SizedBox(height: 12),
                           OutlinedButton.icon(
-                            onPressed: () => _openMailtoFallback(
+                            onPressed: () => _openGmailFallback(
                               name: _nameController.text.trim().isNotEmpty
                                   ? _nameController.text.trim()
                                   : 'Visitor',
@@ -3070,7 +3193,7 @@ class _ContactFormCardState extends State<_ContactFormCard> {
                               Icons.mail_outline_rounded,
                               size: 18,
                             ),
-                            label: const Text('Open in Email App (Fallback)'),
+                            label: const Text('Open in Gmail (Fallback)'),
                           ),
                         ],
                       ),
@@ -3141,7 +3264,7 @@ class _ContactFormCardState extends State<_ContactFormCard> {
                       TextButton.icon(
                         onPressed: _isSubmitting
                             ? null
-                            : () => _openMailtoFallback(
+                            : () => _openGmailFallback(
                                 name: _nameController.text.trim().isNotEmpty
                                     ? _nameController.text.trim()
                                     : 'Visitor',
