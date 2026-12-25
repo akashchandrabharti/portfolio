@@ -2846,7 +2846,7 @@ class _ContactFormCardState extends State<_ContactFormCard> {
   // Get your FREE key at https://web3forms.com (enter your email, key
   // arrives by mail). Replace the placeholder below with that key.
   // Until then, "Send Message" safely opens Gmail compose instead.
-  static const String _web3FormsAccessKey = 'PASTE_YOUR_REAL_KEY_HERE';
+  static const String _web3FormsAccessKey = '0aed8188-62a4-4678-a194-ac7d27e9f6bb';
   static const String _recipientEmail = 'akashkumar721166@gmail.com';
   static const String _endpoint = 'https://api.web3forms.com/submit';
 
